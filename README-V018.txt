@@ -1,0 +1,1 @@
+v0.18: live follower alerts via EventSub WebSocket. Use Login with Twitch again to grant moderator:read:followers. The account must be broadcaster or moderator. Existing IRC alerts remain unchanged. Unexpected disconnect requires reconnecting Twitch. No live service tests performed.

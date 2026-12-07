@@ -1,0 +1,1 @@
+v0.12: Qt frontend, existing engines retained. Run BUILD.bat on Windows. Legacy Tkinter source remains for reference; qtstudio.py is the new entry point. Qt runtime and live outputs are untested. No native libobs migration. Back up %%APPDATA%%\DisasterBot before upgrading.

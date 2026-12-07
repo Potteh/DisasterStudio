@@ -1,0 +1,2 @@
+Disaster Studio v0.10
+Start preview, open Alerts, configure appearance and save, then use test buttons. Alerts are composited into preview, recording and streaming. Twitch IRC USERNOTICE supports subscription, gift and raid alerts; Bits are detected from chat tags. Follow alerts are simulated only. EventSub, custom media/sounds and goals are not implemented. Test alerts can appear on a live broadcast. Windows build and Twitch events require testing.

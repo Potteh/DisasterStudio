@@ -1,0 +1,2 @@
+Disaster Studio v0.28
+Open Stats on the bottom toolbar for CPU, memory, measured rendering FPS, latest render duration, FFmpeg progress, queue replacements, repeated output frames, uptime and recording file size. Warnings are local estimates, not Twitch ingest telemetry. FFmpeg bitrate may be unavailable for tee output. CPU and memory figures exclude the FFmpeg child from Studio process figures; system CPU includes it. Windows runtime testing required.

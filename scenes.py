@@ -1,0 +1,50 @@
+import cv2
+from source_filters import apply, DEFAULTS
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+def source(name,kind,value=''):
+    return dict(name=name,kind=kind,value=value,x=0.,y=0.,w=1.,h=1.,visible=True,locked=False)
+
+class Composer:
+    def __init__(self): self.items=(); self.media={}; self.browser_frames={}
+    def set(self,items): self.items=tuple(dict(i) for i in items)
+    def close(self):
+        for v in self.media.values():
+            if hasattr(v,'release'): v.release()
+        self.media.clear()
+    def render(self,base):
+        h,w=base.shape[:2]; out=np.zeros_like(base); used=set()
+        for i in self.items:
+            if not i['visible']: continue
+            x,y=int(i['x']*w),int(i['y']*h); sw,sh=max(1,int(i['w']*w)),max(1,int(i['h']*h)); kind=i['kind']; val=i['value']; key=(kind,val)
+            if kind=='Capture': img=base
+            elif kind=='Browser':
+                img=self.browser_frames.get(val)
+                if img is None: continue
+            elif kind=='Text':
+                p=Image.new('RGBA',(sw,sh)); d=ImageDraw.Draw(p)
+                try: font=ImageFont.truetype('arial.ttf',max(12,sh//3))
+                except OSError: font=ImageFont.load_default()
+                d.text((4,4),val,font=font,fill='white',stroke_width=1,stroke_fill='black'); img=cv2.cvtColor(np.array(p),cv2.COLOR_RGBA2BGRA)
+            elif kind in ('Image','Video'):
+                used.add(key)
+                if key not in self.media:
+                    self.media[key]=cv2.imread(val,cv2.IMREAD_UNCHANGED) if kind=='Image' else cv2.VideoCapture(val)
+                img=self.media[key]
+                if kind=='Video':
+                    ok,frame=img.read()
+                    if not ok: img.set(cv2.CAP_PROP_POS_FRAMES,0); ok,frame=img.read()
+                    img=frame if ok else None
+                if img is None: continue
+            else: continue
+            img=apply(img,i,sw,sh) if any(i.get(k,v)!=v for k,v in DEFAULTS.items()) else cv2.resize(img,(sw,sh)); x=max(0,min(w-1,x)); y=max(0,min(h-1,y)); img=img[:h-y,:w-x]; dest=out[y:y+img.shape[0],x:x+img.shape[1]]
+            if img.ndim==2: img=cv2.cvtColor(img,cv2.COLOR_GRAY2BGR)
+            if img.shape[2]==4:
+                a=img[:,:,3:4].astype(float)/255; dest[:]=(img[:,:,:3]*a+dest*(1-a)).astype(np.uint8)
+            else: dest[:]=img[:,:,:3]
+        for key in list(self.media):
+            if key not in used:
+                v=self.media.pop(key)
+                if hasattr(v,'release'): v.release()
+        return out

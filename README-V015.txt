@@ -1,0 +1,3 @@
+Browser sources: Add > Browser, enter HTTP(S) URL. Browser snapshots are experimental (about 6.7 fps), visual only; transparency and offscreen rendering depend on Qt/Windows. Use trusted URLs only. Same URL shares a browser instance.
+Simultaneous recording: Go live > Also save local MKV recording. Both outputs start and stop together, sharing one encoder and audio mixer. Independent recording while live is not supported. A failure of either output stops the stream. MKV is more resilient to interruption than MP4. Wait for stream shutdown before closing the app.
+Windows runtime, Qt WebEngine capture and live RTMP remain untested.

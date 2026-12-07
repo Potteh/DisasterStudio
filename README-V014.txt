@@ -1,0 +1,1 @@
+Version 0.14: Qt workspace refinements, scene rename and duplication, context menus, fit source to canvas, compact source controls and timestamped chat. Existing streaming backend retained. Browser sources, EventSub, simultaneous output, transitions and game capture remain pending. Windows runtime not tested. Build using BUILD.bat.

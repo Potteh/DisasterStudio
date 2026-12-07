@@ -1,0 +1,1 @@
+Studio mode: start preview, enable Studio mode, select a scene, then Take to Program. Ctrl+1 through Ctrl+9 select scenes; Ctrl+Enter takes. Cut, Fade and Slide are available. Fade/slide use a frozen outgoing frame. Leaving Studio mode immediately publishes the selected scene. Browser audio and visual resize handles remain pending. Windows runtime not tested.

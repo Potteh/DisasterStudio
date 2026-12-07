@@ -1,0 +1,1 @@
+Disaster Studio v0.13: Qt UI refinement. Run BUILD.bat on Windows. Existing data and credentials retained; dock layout uses a new key, and Workspace > Reset layout restores docks. Stream timer is based on FFmpeg progress; FPS is target, not measured. Audio meters remain existing linear peak levels, not calibrated dB. Windows runtime not tested.

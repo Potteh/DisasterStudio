@@ -1,0 +1,1 @@
+Right-click a source > Filters. Crop percentages resize the remaining image to the source rectangle. Rotation is clipped to that rectangle. Green key is a simple threshold. Undo/redo source edits via source context menu, per scene, in memory. Center guides appear during drag. Windows runtime untested.

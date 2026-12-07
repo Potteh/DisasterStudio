@@ -1,0 +1,1 @@
+Per-event alert designer: save before changing event type. Start preview to test. Images and sounds are referenced by local path; keep files in place. GIF playback uses approximate frame timing. Sounds play locally only, not directly into the broadcast mixer. Font size is configurable; font family is Arial with fallback. Windows runtime testing required.
