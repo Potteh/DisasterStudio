@@ -72,7 +72,7 @@ class Window(QMainWindow):
    b=self.button(title,fn); b.setCheckable(True); b.setObjectName('nav'); self.nav_buttons.append(b); nav.addWidget(b)
   self.nav_buttons[0].setChecked(True)
   nav.addStretch(); self.chat=QPlainTextEdit(); self.chat.setMaximumBlockCount(1500); self.chat.setReadOnly(True); chatbox=QWidget(); cl=QVBoxLayout(chatbox); cl.addWidget(self.chat); self.msg=QLineEdit(); self.msg.setPlaceholderText('Send a message'); self.msg.returnPressed.connect(self.manual); cl.addWidget(self.msg); cl.addWidget(self.button('Send',self.manual)); self.dock('Live chat',chatbox,Qt.RightDockWidgetArea)
-  self.scenes=QListWidget(); self.sources=QListWidget(); self.sources.currentRowChanged.connect(lambda _: (self.preview.update(),self.draft.update())); self.scenes.currentTextChanged.connect(self.select_scene)
+  self.scenes=QListWidget(); self.sources=QListWidget(); self.sources.itemDoubleClicked.connect(lambda _:self.source_properties()); self.sources.currentRowChanged.connect(lambda _: (self.preview.update(),self.draft.update())); self.scenes.currentTextChanged.connect(self.select_scene)
   for title,widget,actions in [('Scenes',self.scenes,[('+ Add',self.add_scene),('Remove',self.remove_scene)]),('Sources',self.sources,[('+ Add',self.add_source),('Edit',self.edit_source),('Hide',lambda:self.flag('visible')),('Lock',lambda:self.flag('locked')),('Up',lambda:self.layer(1)),('Down',lambda:self.layer(-1)),('Remove',self.remove_source)])]:
    p=QWidget(); l=QVBoxLayout(p); l.addWidget(widget); r=QGridLayout(); l.addLayout(r)
    for i,(t,f) in enumerate(actions):r.addWidget(self.button(t,f),i//4,i%4)
@@ -126,7 +126,7 @@ class Window(QMainWindow):
   item=w.itemAt(pos)
   if item:w.setCurrentItem(item)
   menu=QMenu(w)
-  for title,fn in actions+([('Rename',self.rename_scene),('Duplicate',self.duplicate_scene)] if w is self.scenes else [('Fit to canvas',self.fit_source),('Filters',self.source_filters),('Undo source edit',lambda:self.source_history(False)),('Redo source edit',lambda:self.source_history(True))]):menu.addAction(title,fn)
+  for title,fn in actions+([('Rename',self.rename_scene),('Duplicate',self.duplicate_scene)] if w is self.scenes else [('Properties',self.source_properties),('Fit to canvas',self.fit_source),('Filters',self.source_filters),('Undo source edit',lambda:self.source_history(False)),('Redo source edit',lambda:self.source_history(True))]):menu.addAction(title,fn)
   menu.exec(w.mapToGlobal(pos))
  def rename_scene(self):
   old=self.data['selected']; n,ok=QInputDialog.getText(self,'Rename scene','Name',text=old); n=n.strip()
@@ -205,16 +205,41 @@ class Window(QMainWindow):
  def remove_scene(self):
   if len(self.data['scenes'])>1 and QMessageBox.question(self,'Remove scene','Remove selected scene?')==QMessageBox.Yes:del self.data['scenes'][self.data['selected']]; self.data['selected']=next(iter(self.data['scenes'])); self.refresh_scenes(); self.save()
  def add_source(self):
-  k,ok=QInputDialog.getItem(self,'Source','Type',['Capture','Image','Video','Text','Browser'],0,False)
+  k,ok=QInputDialog.getItem(self,'Source','Type',['Display Capture','Window Capture','Video Capture Device','Image','Video','Text','Browser','Color Source','Capture'],0,False)
   if not ok:return
   v=QFileDialog.getOpenFileName(self,'Media')[0] if k in ('Image','Video') else QInputDialog.getText(self,'Text','Overlay text')[0] if k=='Text' else ''
+  if k in ('Display Capture','Window Capture','Video Capture Device','Color Source'):
+   v=self.capture_source_value(k)
+   if v is None:return
   if k=='Browser':
    v,ok=QInputDialog.getText(self,'Browser source','HTTPS or HTTP URL')
    if not ok or not v.startswith(('https://','http://')):return
   if k!='Capture' and not v:return
   s=source(k,k,v)
-  if k!='Capture':s.update(x=.1,y=.1,w=.4,h=.25)
+  if k not in ('Capture','Display Capture','Window Capture','Color Source'):s.update(x=.1,y=.1,w=.4,h=.25)
   self.checkpoint(); self.items().append(s); self.update_sources(len(self.items())-1); self.save()
+ def capture_source_value(self,k,current=''):
+  if k=='Window Capture':
+   try: choices=list(dict.fromkeys(title for _,title in windows()))
+   except Exception:choices=[]
+   if not choices:QMessageBox.warning(self,'Window Capture','No available windows'); return None
+   v,ok=QInputDialog.getItem(self,k,'Window title (must be unique)',choices,choices.index(current) if current in choices else 0,False)
+   return v if ok else None
+  if k=='Color Source':
+   color=QColorDialog.getColor(QColor(current or '#000000'),self)
+   return color.name() if color.isValid() else None
+  lo=1 if k=='Display Capture' else 0
+  v,ok=QInputDialog.getInt(self,k,'Monitor number (1 = first)' if lo else 'Camera index (0 = first)',int(current or lo),lo,32)
+  return str(v) if ok else None
+ def source_properties(self):
+  i=self.sources.currentRow()
+  if i<0:return
+  s=self.items()[i]
+  if s['locked']:return
+  if s['kind'] in ('Display Capture','Window Capture','Video Capture Device','Color Source'):
+   v=self.capture_source_value(s['kind'],s['value'])
+   if v is not None:self.checkpoint(); s['value']=v; self.update_sources(i); self.save()
+  else:self.edit_source()
  def refresh_browsers(self):
   self.browsers.update((self.items()+self.program_items if self.studio_mode else self.items()) if self.active else [],self.params); self.capture.preview_composer.browser_frames=self.capture.composer.browser_frames
  def flag(self,k):
