@@ -25,10 +25,14 @@ class Capture:
                 if not 1<=index<len(screen.monitors): raise RuntimeError('Monitor index unavailable')
                 try: native=NativeCapture(screen.monitors[index])
                 except (OSError,RuntimeError): pass
+            blank=np.zeros((h,w,3),dtype=np.uint8)
             deadline=time.monotonic(); sample_start=deadline; count=0; self.render_fps=0.; self.render_ms=0.
             while not self.stop.is_set():
                 frame_start=time.monotonic()
-                if kind=='Webcam':
+                needs_capture=any(i.get('visible') and i.get('kind')=='Capture' for i in self.composer.items) or (self.studio_mode and any(i.get('visible') and i.get('kind')=='Capture' for i in self.preview_composer.items)) or self.take_request is not None
+                if not needs_capture:
+                    frame=blank
+                elif kind=='Webcam':
                     ok,frame=cam.read()
                     if not ok: raise RuntimeError('Webcam frame unavailable')
                 elif kind=='Window / Game':
@@ -40,8 +44,8 @@ class Capture:
                         try: frame=native.read()
                         except RuntimeError: native.close(); native=None
                     if frame is None: frame=cv2.cvtColor(np.array(screen.grab(screen.monitors[index])),cv2.COLOR_BGRA2BGR)
-                frame=cv2.resize(frame,(w,h))
-                if kind=='Display + Webcam':
+                if frame.shape[:2]!=(h,w): frame=cv2.resize(frame,(w,h))
+                if needs_capture and kind=='Display + Webcam':
                     ok, inset=cam.read()
                     if not ok: raise RuntimeError('Webcam frame unavailable')
                     x,y,scale=self.overlay; iw=max(2,int(w*scale)); ih=min(h,max(2,int(iw*inset.shape[0]/inset.shape[1]))); px=min(w-iw,max(0,int(x*w))); py=min(h-ih,max(0,int(y*h))); frame[py:py+ih,px:px+iw]=cv2.resize(inset,(iw,ih))
