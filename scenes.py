@@ -7,15 +7,19 @@ def source(name,kind,value=''):
     return dict(name=name,kind=kind,value=value,x=0.,y=0.,w=1.,h=1.,visible=True,locked=False)
 
 class Composer:
-    def __init__(self): self.items=(); self.media={}; self.browser_frames={}
+    def __init__(self): self.items=(); self.media={}; self.browser_frames={}; self.static_key=None; self.static_frame=None
     def set(self,items): self.items=tuple(dict(i) for i in items)
     def close(self):
         for v in self.media.values():
             if hasattr(v,'release'): v.release()
-        self.media.clear()
+        self.media.clear(); self.static_key=None; self.static_frame=None
     def render(self,base):
-        h,w=base.shape[:2]; out=np.zeros_like(base); used=set()
-        for i in self.items:
+        h,w=base.shape[:2]; items=self.items
+        static=all(not i.get('visible') or i.get('kind') in ('Text','Image') for i in items)
+        cache_key=(h,w,items) if static else None
+        if static and self.static_key==cache_key and self.static_frame is not None: return self.static_frame.copy()
+        out=np.zeros_like(base); used=set()
+        for i in items:
             if not i['visible']: continue
             x,y=int(i['x']*w),int(i['y']*h); sw,sh=max(1,int(i['w']*w)),max(1,int(i['h']*h)); kind=i['kind']; val=i['value']; key=(kind,val)
             if kind=='Capture': img=base
@@ -47,4 +51,5 @@ class Composer:
             if key not in used:
                 v=self.media.pop(key)
                 if hasattr(v,'release'): v.release()
+        self.static_key=cache_key; self.static_frame=out.copy() if static else None
         return out
