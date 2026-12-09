@@ -1,4 +1,6 @@
 import cv2
+import mss
+from window_capture import grab, windows
 from source_filters import apply, DEFAULTS
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
@@ -12,10 +14,11 @@ class Composer:
     def close(self):
         for v in self.media.values():
             if hasattr(v,'release'): v.release()
+            elif hasattr(v,'close'): v.close()
         self.media.clear(); self.static_key=None; self.static_frame=None
     def render(self,base):
         h,w=base.shape[:2]; items=self.items
-        static=all(not i.get('visible') or i.get('kind') in ('Text','Image') for i in items)
+        static=all(not i.get('visible') or i.get('kind') in ('Text','Image','Color Source') for i in items)
         cache_key=(h,w,items) if static else None
         if static and self.static_key==cache_key and self.static_frame is not None: return self.static_frame.copy()
         out=np.zeros_like(base); used=set()
@@ -23,6 +26,29 @@ class Composer:
             if not i['visible']: continue
             x,y=int(i['x']*w),int(i['y']*h); sw,sh=max(1,int(i['w']*w)),max(1,int(i['h']*h)); kind=i['kind']; val=i['value']; key=(kind,val)
             if kind=='Capture': img=base
+            elif kind in ('Display Capture','Window Capture','Video Capture Device'):
+                try:
+                    if kind=='Display Capture':
+                        capture_key=('monitor_session','')
+                        used.add(capture_key)
+                        if capture_key not in self.media:self.media[capture_key]=mss.mss()
+                        screen=self.media[capture_key]
+                        idx=int(val)
+                        if not 1<=idx<len(screen.monitors):continue
+                        img=cv2.cvtColor(np.array(screen.grab(screen.monitors[idx])),cv2.COLOR_BGRA2BGR)
+                    elif kind=='Window Capture':
+                        matches=[hwnd for hwnd,title in windows() if title==val]
+                        if len(matches)!=1:continue
+                        img=grab(matches[0])
+                    else:
+                        used.add(key)
+                        if key not in self.media:self.media[key]=cv2.VideoCapture(int(val),cv2.CAP_DSHOW)
+                        ok,img=self.media[key].read()
+                        if not ok:continue
+                    if img is None:continue
+                except Exception:continue
+            elif kind=='Color Source':
+                img=np.full((sh,sw,3),tuple(bytes.fromhex(val.lstrip('#')))[::-1],dtype=np.uint8)
             elif kind=='Browser':
                 img=self.browser_frames.get(val)
                 if img is None: continue
@@ -51,5 +77,6 @@ class Composer:
             if key not in used:
                 v=self.media.pop(key)
                 if hasattr(v,'release'): v.release()
+                elif hasattr(v,'close'): v.close()
         self.static_key=cache_key; self.static_frame=out.copy() if static else None
         return out
