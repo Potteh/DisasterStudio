@@ -1,4 +1,5 @@
 from updater import VERSION
+import auth
 from update_ui import open_updates
 from plugins import Plugins
 from plugins_ui import manage_plugins
@@ -52,6 +53,7 @@ class Window(QMainWindow):
   super().__init__(); self.setWindowTitle('Disaster Studio v'+VERSION); self.resize(1280,760); self.cfg=copy.deepcopy(DEFAULT)
   try:self.cfg.update(json.loads(FILE.read_text()))
   except (OSError,ValueError):pass
+  self.cfg['client_id']=self.cfg.get('client_id') or auth.DEFAULT_CLIENT_ID
   self.events=queue.Queue(); self.follows=Follows(lambda k,v:self.events.put((k,v))); self.sock=None; self.stop=threading.Event(); self.thread=None; self.lock=threading.Lock(); self.last={}; self.count=0; self.sent=0; self.due={}; self.connected=False; self.auth_stop=threading.Event(); self.auth_busy=False; self.channel_session=None
   self.data=self.cfg.setdefault('studio',dict(scenes={'Gameplay':[source('Display','Capture')]},selected='Gameplay')); self.capture=Capture(); self.browsers=Browsers(self.capture.composer); self.browser_timer=QTimer(self); self.browser_timer.timeout.connect(self.refresh_browsers); self.browser_timer.start(150); self.live=Live(); self.replay=Replay(lambda msg:self.events.put(("log",msg))); self.capture.on_frame=self.offer_frame; self.mixer=Mixer(self.data.setdefault('mixer',{})); self.alerts=AlertEngine(self); self.capture.alerts=self.alerts; self.audio=Audio(); self.recording=False; self.finalizing=False; self.active=False; self.params=(1280,720,30)
   self.opts=self.data.setdefault('qt_capture',dict(kind='Display',index=1,webcam=0,res='1280x720',fps=30,mic=True,desktop=False))
@@ -334,9 +336,22 @@ class Window(QMainWindow):
   def load():
    try:key.setText(keyring.get_password('DisasterStudioStream',p.currentText()) or '')
    except Exception:self.log('Credential storage unavailable')
+  auto=QCheckBox('Use connected Twitch account (no manual key)'); auto.setChecked(True); l.addRow(auto)
   local=QCheckBox('Also save local MKV recording'); l.addRow(local); l.addRow(self.button('Load saved key',load)); l.addRow(self.button('Continue',d.accept))
   if not d.exec():return
   server=endpoint.text().strip() or destinations[p.currentText()]; secret=key.text().strip()
+  if p.currentText()=='Twitch' and auto.isChecked() and not secret:
+   if not self.channel_session:return self.log('Connect Twitch in Connection first, or enter a manual key.')
+   try:
+    token,info=self.channel_session; client=info['client_id']
+    saved=auth.load(client)
+    if saved and saved.get('access_token')==token:
+     tokens,fresh=auth.renew(client,saved)
+     if fresh.get('user_id')!=info.get('user_id'):raise ValueError('Account changed. Sign in again.')
+     token,info=tokens['access_token'],fresh
+    secret=auth.stream_key(client,token,info)
+    server=destinations['Twitch']; remember.setChecked(False)
+   except Exception:return self.log('Twitch authorization failed. Disconnect and sign in again, or enter a manual key.')
   if not server.startswith(('rtmp://','rtmps://')) or not secret or any(c.isspace() for c in server+secret):return self.log('Invalid server or stream key')
   record_path=None
   if local.isChecked():
@@ -414,7 +429,7 @@ class Window(QMainWindow):
    try:
     if mode=='device':tokens,info=auth.device_login(client,lambda u,c:self.events.put(('device',(u,c))),self.auth_stop)
     elif mode=='saved':tokens,info=auth.renew(client,auth.load(client))
-    else:tokens={'access_token':token}; info=auth.validate(token)
+    else:tokens={'access_token':token}; info=auth.validate(token,client)
     if not self.auth_stop.is_set():self.events.put(('authorized',(tokens['access_token'],info)))
    except Exception as e:self.events.put(('log','Authentication failed: '+str(e)))
    finally:self.events.put(('auth_done',None))
